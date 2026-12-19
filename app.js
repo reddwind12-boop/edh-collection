@@ -151,7 +151,8 @@ function renderCards() {
   const sorters = {name: (a, b) => a.n.localeCompare(b.n), decks: (a, b) => b.decks.length - a.decks.length || a.n.localeCompare(b.n), type: (a, b) => ORDER.indexOf(a.t) - ORDER.indexOf(b.t) || a.n.localeCompare(b.n), price: (a, b) => (b.price || 0) - (a.price || 0) || a.n.localeCompare(b.n)};
   list.sort(sorters[ui.sort]);
   const need = list.filter(c => c.req && !c.done), have = list.filter(c => c.done), extra = list.filter(c => !c.req && c.owned);
-  if (!M.cards.size) { $('cards').innerHTML = `<div class="empty"><p>No decks yet.</p><a class="btn pri" href="#add">Add your first decklist</a></div>`; return; }
+  document.querySelectorAll('#vCards > .tools, #fType').forEach(el => el.hidden = !M.cards.size);
+  if (!M.cards.size) { $('cards').innerHTML = `<div class="empty welcome"><h2 style="font-size:26px;color:var(--ink);margin-bottom:8px">Welcome to EDH Collection</h2><p style="max-width:520px;margin:0 auto 16px">Add your Commander decklists and this app shows every card you still need, what it costs at TCGplayer and Mana Pool, and builds a buy list for each deck. Your collection is saved on this device only, until you turn on sync in Settings.</p><div class="links" style="justify-content:center"><a class="btn pri" href="#add">Add your decklists</a><button class="btn" data-a="starter">Load the starter decks</button></div><p class="note" style="margin-top:12px">Already use it on another device? Turn on sync in <a href="#settings">Settings</a>, or load a backup file there.</p></div>`; return; }
   const cost = need.reduce((a, c) => a + c.short * (c.price || 0), 0);
   const sec = (k, title, arr, extraHead = '') => {
     const lim = ui.lim[k];
@@ -529,6 +530,7 @@ document.addEventListener('click', e => {
     case 'syncoff': S.sync = {token: '', gist: '', last: 0}; save(false); renderSettings(); toast('Sync turned off on this device'); break;
     case 'backup': download(`edh-collection-${new Date().toLocaleDateString('en-CA')}.json`, JSON.stringify({app: 'edh-collection', v: 1, decks: S.decks, inv: S.inv, set: S.set}), 'application/json'); break;
     case 'reset': if (b.dataset.sure) { localStorage.removeItem(KEY); location.reload(); } else { b.dataset.sure = '1'; b.textContent = 'Tap again to erase this device'; b.classList.add('pri'); } break;
+    case 'starter': { b.disabled = true; fetch('data/decks-seed.json').then(r => r.json()).then(seed => { for (const [id, d] of Object.entries(seed)) if (!S.decks[id]) S.decks[id] = {...d, u: now()}; save(); render(true); toast(`Loaded ${Object.keys(seed).length} starter decks`); }).catch(() => { b.disabled = false; toast('Could not load the starter decks'); }); break; }
     case 'acpick': { setOwned(n, ((S.inv[resolve(n)]?.owned) | 0) + 1); $('acq').value = ''; $('acl').hidden = true; toast(`Added ${n}`); break; }
   }
 });
@@ -587,9 +589,6 @@ async function boot() {
     lc = {}; for (const k in CAT.cards) lc[strip(k)] = k; for (const k in CAT.aliases) lc[strip(k)] = CAT.aliases[k];
     names = Object.keys(CAT.cards).sort();
   } catch (e) { toast('Card data could not load — showing your saved collection without prices'); }
-  if (!S.seeded && !Object.keys(S.decks).length) {
-    try { const seed = await (await fetch('data/decks-seed.json')).json(); for (const [id, d] of Object.entries(seed)) S.decks[id] = {...d, u: 1}; S.seeded = true; save(false); } catch {}
-  }
   // printings for cards whose copy you've chosen, so their exact prices and art show
   const want = new Set(Object.entries(S.inv).filter(([, v]) => v.set).map(([n]) => shardOf(n)));
   for (const [, d] of liveDecks()) for (const c of d.commander || []) want.add(shardOf(resolve(c.n)));

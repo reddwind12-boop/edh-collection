@@ -11,6 +11,9 @@ A standalone app for tracking Magic: The Gathering Commander decks, the cards yo
 ## How prices stay fresh
 `.github/workflows/deploy.yml` runs every day. It downloads Scryfall's bulk card data and Mana Pool's public price export, builds `data/cards.json` and `data/p/*.json` with `scripts/build_data.py`, and deploys the site to GitHub Pages. The app itself only loads files from its own site and card images from Scryfall.
 
+## Sharing it with friends
+Anyone can open the app's link and keep their own collection. Each person's collection is stored only in their own browser, and in their own private gist if they turn on sync. New users start with an empty collection. They can add their own decklists, or tap **Load the starter decks** to begin with this repository's 70 decks.
+
 ## Your data
 Your collection is saved in your browser on each device. To keep a phone and a PC in step, turn on sync in Settings with a GitHub token that has only the `gist` scope. Your collection is then kept in a private gist. Settings also has backup download and restore.
 
