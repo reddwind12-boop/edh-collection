@@ -6,6 +6,7 @@
 <title>EDH Collection</title>
 <meta name="description" content="Track your Commander decks, the cards you own and what you still need, with TCGplayer and Mana Pool prices.">
 <meta name="theme-color" content="#14182a">
+<script>try{const t=JSON.parse(localStorage.getItem("edh.collection.v1")||"{}").set?.theme;if(t&&t!=="auto")document.documentElement.dataset.theme=t}catch{}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -21,6 +22,7 @@
  --W:#f6efcf;--U:#3f86d9;--B:#2b2523;--R:#d8452c;--G:#2e9c5d;--C:#b9b4ad;
  --r:14px;--safe-b:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;min-width:0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 [hidden]{display:none!important}
 html{scroll-padding-top:80px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Source Sans 3",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
@@ -59,6 +61,9 @@ input[type=search],input[type=text],input[type=number],select,textarea{border:1p
 .stat b{display:block;font:700 clamp(22px,3.4vw,34px)/1.1 Cinzel,serif}
 .stat span{font-size:13px;color:#b9bfcd}
 .stat.accent b{color:#ff8a70}
+.stat b small{font-size:.55em;color:#b9bfcd;font-weight:600}
+.scope{font-size:13px;font-weight:700;color:#b9bfcd;margin-top:10px;text-transform:none}
+.themeb{width:38px;height:34px;border-radius:9px;border:1px solid #ffffff30;background:#ffffff14;color:#efeae0;display:inline-flex;align-items:center;justify-content:center;padding:0}.themeb svg{width:18px;height:18px}
 @media(max-width:640px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .tabs{display:flex;gap:2px}
 .tabs a{padding:10px 16px;border-radius:10px 10px 0 0;color:#c3c8d4;text-decoration:none;font-weight:600}
@@ -80,13 +85,14 @@ input[type=search],input[type=text],input[type=number],select,textarea{border:1p
   <div class="wrap">
     <div class="brand">
       <div style="display:flex;align-items:center;gap:12px"><div class="mana" aria-hidden="true"><i style="background:var(--W)"></i><i style="background:var(--U)"></i><i style="background:var(--B);box-shadow:0 0 0 1px #777"></i><i style="background:var(--R)"></i><i style="background:var(--G)"></i></div><h1>EDH Collection</h1></div>
-      <div class="srcpick"><span>Prices</span><div class="seg" role="group" aria-label="Price source"><button data-src="tcg">TCGplayer</button><button data-src="mp">Mana Pool</button></div></div>
+      <div class="srcpick"><span>Prices</span><div class="seg" role="group" aria-label="Price source"><button data-src="tcg">TCGplayer</button><button data-src="mp">Mana Pool</button></div><button class="themeb" id="themeB" data-a="theme" aria-label="Theme" title="Theme"></button></div>
     </div>
+    <div class="scope" id="scope">All decks</div>
     <div class="stats">
-      <div class="stat accent"><b id="sNeed">–</b><span>cards still needed</span></div>
-      <div class="stat"><b id="sCost">–</b><span>to finish every deck</span></div>
-      <div class="stat"><b id="sPct">–</b><span>of required copies owned</span></div>
-      <div class="stat"><b id="sDecks">–</b><span>decks ready to build</span></div>
+      <div class="stat accent"><b id="sNeed">–</b><span id="lNeed">cards still needed</span></div>
+      <div class="stat"><b id="sCost">–</b><span id="lCost">to finish every deck</span></div>
+      <div class="stat"><b id="sPct">–</b><span id="lPct">of required copies owned</span></div>
+      <div class="stat"><b id="sDecks">–</b><span id="lDecks">decks ready to build</span></div>
     </div>
     <nav class="tabs" aria-label="Sections"><a href="#" data-v="cards">Collection</a><a href="#decks" data-v="decks">Decks</a><a href="#add" data-v="add">Add decks</a><a href="#settings" data-v="settings">Settings</a></nav>
   </div>

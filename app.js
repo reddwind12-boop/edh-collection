@@ -18,7 +18,7 @@ const strip = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCas
 
 /* ---------------- state ---------------- */
 const KEY = 'edh.collection.v1';
-const DEF = {decks: {}, inv: {}, set: {src: 'tcg', store: 'tcg', thr: 20, cap: 3, matchPrint: false}, sync: {token: '', gist: '', last: 0}, seeded: false};
+const DEF = {decks: {}, inv: {}, set: {src: 'tcg', store: 'tcg', thr: 20, cap: 3, matchPrint: false, theme: 'auto'}, sync: {token: '', gist: '', last: 0}, seeded: false};
 let S;
 try { S = Object.assign(structuredClone(DEF), JSON.parse(localStorage.getItem(KEY) || 'null') || {}); S.set = Object.assign({}, DEF.set, S.set); S.sync = Object.assign({}, DEF.sync, S.sync); }
 catch { S = structuredClone(DEF); }
@@ -86,10 +86,10 @@ function compute() {
   }
   const ds = new Map(); let ready = 0;
   for (const [id, d] of liveDecks()) {
-    let tot = 0, got = 0, left = 0, val = 0, missing = 0;
-    for (const e of deckRows(d)) { const c = cards.get(resolve(e.n)); tot += e.q; val += e.q * (c.price || 0); if (deckHave(c, e.q)) got += e.q; else { missing++; left += buyQty(c, e.q) * (c.price || 0); } }
+    let tot = 0, got = 0, left = 0, val = 0, valGot = 0, missing = 0;
+    for (const e of deckRows(d)) { const c = cards.get(resolve(e.n)); const p = c.price || 0; tot += e.q; val += e.q * p; if (deckHave(c, e.q)) { got += e.q; valGot += e.q * p; } else { missing++; left += buyQty(c, e.q) * p; valGot += Math.min(c.owned, e.q) * p; } }
     const basics = Object.values(d.basics || {}).reduce((a, b) => a + b, 0);
-    ds.set(id, {tot, got, left, val, missing, basics, pct: tot ? got / tot : 1}); if (!missing) ready++;
+    ds.set(id, {tot, got, left, val, valGot, missing, basics, pct: tot ? got / tot : 1}); if (!missing) ready++;
   }
   M = {cards, need, cost, have, req, ds, ready};
 }
@@ -214,9 +214,8 @@ function renderDeck() {
   let showMissing = ui.onlyMissing;
   let h = `<p style="margin:0 0 12px"><a href="#decks">← All decks</a></p>
    <div class="dh"><div><h2 style="font-size:clamp(26px,4.4vw,40px)">${esc(d.title)}</h2><div class="sub" style="font-size:15px;margin-top:6px">Commander: <b style="color:var(--ink)">${esc((d.commander || []).map(c => c.n).join(' & ') || 'none set')}</b></div></div>
-   <div style="display:flex;gap:8px;flex-wrap:wrap">${s.missing ? `<button class="btn pri" data-a="buy" data-scope="deck">Buy ${s.missing} missing…</button>` : '<span class="tag ok" style="font-size:15px;line-height:28px;padding:4px 14px">Every card collected</span>'}<button class="btn" data-a="buy" data-scope="deckall">Export list…</button><button class="btn" data-a="deldeck">Delete</button></div></div>
-   <div class="kpis"><div><b>${s.missing}</b><span>cards missing</span></div><div><b>${money(s.left)}</b><span>to finish at ${src()}</span></div><div><b>${Math.round(s.pct * 100)}%</b><span>collected</span></div><div><b>${money(s.val)}</b><span>deck value</span></div></div>
-   <div class="tools" style="margin-top:6px"><div class="seg" role="group" aria-label="Show"><button data-a="dshow" data-v="all" aria-pressed="${!showMissing}">All cards</button><button data-a="dshow" data-v="miss" aria-pressed="${!!showMissing}">Missing only</button></div><span class="note">Red: you don't own enough for this deck. Amber: covered here, but other decks also want copies.</span></div>`;
+   <div style="display:flex;gap:8px;flex-wrap:wrap">${s.missing ? `<button class="btn pri" data-a="buy" data-scope="deck">Buy ${s.missing} missing…</button>` : '<span class="tag ok" style="font-size:15px;line-height:28px;padding:4px 14px">Every card collected</span>'}<button class="btn" data-a="buy" data-scope="deckall">Export list…</button><button class="btn" data-a="edhexp">EDHREC…</button><button class="btn" data-a="deldeck">Delete</button></div></div>
+   <div class="tools" style="margin-top:14px"><div class="seg" role="group" aria-label="Show"><button data-a="dshow" data-v="all" aria-pressed="${!showMissing}">All cards</button><button data-a="dshow" data-v="miss" aria-pressed="${!!showMissing}">Missing only</button></div><span class="note">Red: you don't own enough for this deck. Amber: covered here, but other decks also want copies.</span></div>`;
   let cur = '';
   for (const r of rows) {
     const stt = status(r.c, r.e.q);
@@ -228,8 +227,10 @@ function renderDeck() {
   const bas = Object.entries(d.basics || {});
   if (bas.length && !showMissing) h += `<div class="sec" style="margin-top:18px"><h2 style="font-size:19px">Basic lands</h2><span class="note">${s.basics}</span></div><p class="note">${esc(bas.map(([k, v]) => `${k} ×${v}`).join(' · '))} — not tracked or priced</p>`;
   if (showMissing && !s.missing) h += '<div class="empty">Nothing missing.</div>';
+  h += `<div class="sec" style="margin-top:28px"><h2 style="font-size:19px">EDHREC suggestions</h2></div><div id="edh">${ui.edhOpen === ui.deck ? '' : '<button class="btn" data-a="edhshow">Show cards EDHREC players add to this commander</button>'}</div>`;
   v.innerHTML = `<style>.dh{display:flex;gap:14px;flex-wrap:wrap;justify-content:space-between;align-items:flex-end}.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin:16px 0 8px}.kpis div{background:var(--panel);padding:10px 14px}.kpis b{display:block;font:700 24px/1.15 Cinzel,serif}.kpis span{font-size:13px;color:var(--mute)}@media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}</style>` + h;
   const cmd = d.commander?.[0]; if (cmd) hero(cardImgId(resolve(cmd.n), cmd.s, cmd.c));
+  if (ui.edhOpen === ui.deck) showEdhrec(d, ui.deck);
 }
 function hero(id) { $('top').style.setProperty('--hero', id ? `url('${img(id, 'art_crop')}')` : 'none'); }
 
@@ -324,6 +325,81 @@ function download(name, text, type) { const a = document.createElement('a'); a.h
 const fileName = () => (buyCtx.scope === 'master' ? 'edh-buy-list' : (S.decks[buyCtx.id]?.title || 'deck').replace(/[^\w\- ]+/g, '').trim() + (buyCtx.scope === 'deckall' ? '' : ' - missing'));
 const csvCell = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v ?? '');
 
+
+/* ---------------- EDHREC ---------------- */
+const EDH = 'https://json.edhrec.com/pages/';
+const edhSlug = n => strip(n.split(' // ')[0]).replace(/['",.!?:]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+const cmdSlug = d => (d.commander || []).map(c => edhSlug(resolve(c.n))).sort().join('-');
+const edhCache = new Map();
+async function edhJson(path) {
+  if (edhCache.has(path)) return edhCache.get(path);
+  const p = fetch(EDH + path + '.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  edhCache.set(path, p); p.catch(() => edhCache.delete(path)); return p;
+}
+const edhImg = id => id ? `https://cards.scryfall.io/small/front/${id[0]}/${id[1]}/${id}.jpg` : '';
+let edhTab = 'synergy', edhLim = 24;
+async function showEdhrec(d, id) {
+  const el = $('edh'); if (!el) return;
+  const slugv = cmdSlug(d);
+  if (!slugv) { el.innerHTML = '<p class="note">Set a commander for this deck to see EDHREC suggestions.</p>'; return; }
+  el.innerHTML = '<p class="note">Asking EDHREC…</p>';
+  let j; try { j = await edhJson('commanders/' + slugv); } catch (e) { el.innerHTML = `<p class="note">EDHREC has no page for this commander${(d.commander || []).length > 1 ? ' pairing' : ''}, or it can't be reached right now.</p>`; return; }
+  if (ui.deck !== id || !$('edh')) return;
+  const inDeck = new Set(deckRows(d).map(e => resolve(e.n)));
+  const seen = new Map();
+  for (const l of j.container?.json_dict?.cardlists || []) for (const c of l.cardviews || []) {
+    const n = resolve(c.name); if (inDeck.has(n) || BASIC.test(n) || seen.has(n)) continue;
+    seen.set(n, {n, id: c.id, inc: c.potential_decks ? c.num_decks / c.potential_decks : 0, syn: c.synergy || 0, list: l.header});
+  }
+  let list = [...seen.values()];
+  list.sort(edhTab === 'synergy' ? (a, b) => b.syn - a.syn : edhTab === 'owned' ? (a, b) => ((S.inv[b.n]?.owned | 0) > 0) - ((S.inv[a.n]?.owned | 0) > 0) || b.inc - a.inc : (a, b) => b.inc - a.inc);
+  if (edhTab === 'owned') list = list.filter(x => (S.inv[x.n]?.owned | 0) > 0 || M.cards.get(x.n)?.decks.length);
+  const decks = j.num_decks_avg || j.container?.json_dict?.card?.num_decks;
+  el.innerHTML = `<p class="note" style="margin-top:0">Cards EDHREC players often run with ${esc((d.commander || []).map(c => c.n).join(' & '))} that aren't in this deck${decks ? `, from ${Number(decks).toLocaleString()} decks` : ''}.</p>
+   <div class="seg" role="group" aria-label="Sort suggestions">${[['synergy', 'High synergy'], ['popular', 'Most played'], ['owned', 'Already in my collection']].map(([k, v]) => `<button data-a="edhtab" data-v="${k}" aria-pressed="${edhTab === k}">${v}</button>`).join('')}</div>
+   ${list.length ? `<div class="prints" style="grid-template-columns:repeat(auto-fill,minmax(132px,1fr))">${list.slice(0, edhLim).map(x => { const c = M.cards.get(x.n); const own = (S.inv[x.n]?.owned | 0); return `<div class="pr"><button class="nm th" data-a="card" data-n="${esc(x.n)}" style="padding:0" aria-label="Details for ${esc(x.n)}"><img loading="lazy" alt="" src="${edhImg(x.id)}"></button><b>${esc(x.n)}</b><span>${Math.round(x.inc * 100)}% of decks${x.syn > 0.005 ? ` · +${Math.round(x.syn * 100)}% synergy` : ''}</span><span>${money(priceOf(x.n))}${own ? ` · <span class="tag ok">own ${own}</span>` : (c?.decks.length ? ' · <span class="tag">in other decks</span>' : '')}</span><button class="btn sm" data-a="edhadd" data-n="${esc(x.n)}">Add to deck</button></div>`; }).join('')}</div>${list.length > edhLim ? `<button class="btn more" data-a="edhmore">Show more</button>` : ''}` : '<p class="note">Nothing to show here.</p>'}`;
+}
+function openEdhExport() {
+  const d = S.decks[ui.deck]; if (!d) return;
+  const lines = deckRows(d).map(e => `${e.q} ${resolve(e.n)}`).concat(Object.entries(d.basics || {}).map(([k, v]) => `${v} ${k}`));
+  buyCtx = null; sheetCard = null; edhLines = lines;
+  const sl = cmdSlug(d);
+  openSheet('EDHREC — ' + d.title, `
+   <p style="margin-top:0">Send this deck to EDHREC to get recommendations for it, or look up its commander.</p>
+   <div class="links" style="margin-top:0">
+    <a class="btn pri" href="https://edhrec.com/recs" target="_blank" rel="noopener" data-a="edhgo">Copy decklist &amp; open EDHREC Recs</a>
+    ${sl ? `<a class="btn" href="https://edhrec.com/commanders/${esc(sl)}" target="_blank" rel="noopener">Open ${esc((d.commander || []).map(c => c.n).join(' & '))} on EDHREC</a>` : ''}
+   </div>
+   <p class="note">On the Recs page, pick your commander, paste the list into the Decklist box (Ctrl+V, or long-press → Paste) and press Submit. Cards it suggests can be added back here from the deck page's EDHREC suggestions.</p>
+   <textarea readonly rows="10" style="margin-top:8px;font:13px/1.45 ui-monospace,monospace" aria-label="Decklist">${esc(lines.join('\n'))}</textarea>`);
+}
+let edhLines = [];
+async function importEdhrec() {
+  const raw = $('edq').value.trim(), kind = $('edk').value;
+  if (!raw) { toast('Type a commander name or paste an EDHREC link'); return; }
+  const m = raw.match(/edhrec\.com\/(?:average-decks|commanders)\/([a-z0-9-]+)/i);
+  const sl = m ? m[1].toLowerCase() : edhSlug(resolve(raw));
+  const btn = $('edGo'); btn.disabled = true; btn.textContent = 'Asking EDHREC…';
+  try {
+    const j = await edhJson('average-decks/' + sl + (kind ? '/' + kind : ''));
+    const dk = j.deck || {};
+    const cmds = (dk.commander_v2 || (dk.commander || []).map(n => [n, 1])).map(([n]) => ({n: resolve(n), s: null, c: null, q: 1}));
+    const out = {commander: cmds, cards: {}, basics: {}};
+    for (const arr of Object.values(dk.cards || {})) for (const [n0, q] of arr) {
+      const n = resolve(n0); if (cmds.some(c => c.n === n)) continue;
+      if (BASIC.test(n)) { out.basics[n] = (out.basics[n] || 0) + q; continue; }
+      if (out.cards[n]) out.cards[n].q += q; else out.cards[n] = {n, q, s: null, c: null};
+    }
+    out.cards = Object.values(out.cards); out.unknown = out.cards.filter(x => !info(x.n)).map(x => x.n);
+    const label = {'': 'average', budget: 'budget', expensive: 'expensive'}[kind];
+    out.title = `${cmds.map(c => c.n.split(',')[0].split(' // ')[0]).join(' & ') || sl} (EDHREC ${label})`;
+    if (!out.cards.length) throw new Error('empty');
+    staged.push(out); renderStaged(); toast(`Got ${out.cards.length + Object.values(out.basics).reduce((a, b) => a + b, 0) + cmds.length} cards from EDHREC — check it, then Save`);
+    $('edq').value = '';
+  } catch (e) { toast("EDHREC has no average deck for that commander, or it can't be reached"); }
+  finally { btn.disabled = false; btn.textContent = 'Get deck from EDHREC'; }
+}
+
 /* ---------------- add decks ---------------- */
 let staged = [];
 function canon(n) { const r = resolve(n.trim()); return r; }
@@ -372,7 +448,11 @@ function renderAdd() {
     <div id="pvs"></div>
     <div id="saveBar" style="display:none;margin-top:12px"><button class="btn pri" id="upSave">Save decks</button> <span class="note" id="upMsg"></span></div>
    </div>
-   <div><h2 style="font-size:22px;margin-bottom:10px">Add a single card</h2>
+   <div><h2 style="font-size:22px;margin-bottom:10px">Start from EDHREC</h2>
+    <p class="note" style="margin-top:0">Get EDHREC's average deck for any commander, built from thousands of real decks. It's added below so you can rename it before saving.</p>
+    <div class="ac" style="margin-bottom:8px"><input type="search" id="edq" placeholder="Commander name, or paste an EDHREC link" autocomplete="off" aria-label="Commander"><div class="acl" id="edl" hidden></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><select id="edk" aria-label="Deck style" style="flex:1 1 160px;width:auto"><option value="">Average deck</option><option value="budget">Budget deck</option><option value="expensive">Expensive deck</option></select><button class="btn pri" id="edGo">Get deck from EDHREC</button></div>
+    <h2 style="font-size:22px;margin:26px 0 10px">Add a single card</h2>
     <p class="note" style="margin-top:0">For cards you own that aren't in a deck, or to log a pickup fast.</p>
     <div class="ac"><input type="search" id="acq" placeholder="Start typing a card name" autocomplete="off" aria-label="Card name"><div class="acl" id="acl" hidden></div></div>
    </div></div>`;
@@ -412,6 +492,7 @@ function renderSettings() {
     <div class="f"><div><b>Copies cap</b><div class="note">A card in several decks needs this many copies at most.</div></div><input type="number" min="1" max="10" id="cap" value="${S.set.cap}"></div>
     <div class="f"><div><b>Shared expensive cards</b><div class="note">A card in more than one deck that costs more than this needs only 1 copy, since you'll move it between decks.</div></div><input type="number" min="0" step="1" id="thr" value="${S.set.thr}"></div>
     <div class="f"><div><b>Prices shown</b><div class="note">Totals, the expensive-card rule and buy estimates use this store.</div></div><div class="seg" role="group">${Object.entries(STORES).map(([k, v]) => `<button data-a="srcset" data-v="${k}" aria-pressed="${S.set.src === k}">${v}</button>`).join('')}</div></div>
+    <div class="f"><div><b>Theme</b></div><div class="seg" role="group">${Object.entries(THEMES).map(([k, v]) => `<button data-a="themeset" data-v="${k}" aria-pressed="${(S.set.theme || 'auto') === k}">${k === 'auto' ? 'Auto' : v[0]}</button>`).join('')}</div></div>
     <div class="f"><div><b>Default store for buy lists</b></div><div class="seg" role="group">${Object.entries(STORES).map(([k, v]) => `<button data-a="storeset" data-v="${k}" aria-pressed="${S.set.store === k}">${v}</button>`).join('')}</div></div>
    </section>
    <section><h2>Sync between devices</h2>
@@ -491,8 +572,28 @@ function render(full) {
   });
 }
 function renderStats() {
-  $('sNeed').textContent = M.need.toLocaleString(); $('sCost').textContent = money(M.cost);
-  $('sPct').textContent = M.req ? Math.floor(M.have / M.req * 100) + '%' : '–'; $('sDecks').textContent = `${M.ready} / ${liveDecks().length}`;
+  const d = ui.view === 'deck' && S.decks[ui.deck] && !S.decks[ui.deck].del ? S.decks[ui.deck] : null;
+  const set = (id, html, lid, label) => { $(id).innerHTML = html; $(lid).textContent = label; };
+  if (d) {
+    const s = M.ds.get(ui.deck);
+    $('scope').textContent = d.title + ' · ' + ((d.commander || []).map(c => c.n).join(' & ') || 'no commander');
+    set('sNeed', s.missing.toLocaleString(), 'lNeed', s.missing === 1 ? 'card missing from this deck' : 'cards missing from this deck');
+    set('sCost', money(s.left), 'lCost', 'to finish this deck at ' + src());
+    set('sPct', `${s.got}<small> / ${s.tot}</small>`, 'lPct', `cards collected${s.basics ? ` (plus ${s.basics} basic lands)` : ''}`);
+    set('sDecks', `${money(s.valGot)}<small> / ${money(s.val)}</small>`, 'lDecks', 'deck value you own');
+  } else {
+    $('scope').textContent = `All ${liveDecks().length} decks`;
+    set('sNeed', M.need.toLocaleString(), 'lNeed', 'cards still needed');
+    set('sCost', money(M.cost), 'lCost', 'to finish every deck');
+    set('sPct', M.req ? Math.floor(M.have / M.req * 100) + '%' : '–', 'lPct', 'of required copies owned');
+    set('sDecks', `${M.ready}<small> / ${liveDecks().length}</small>`, 'lDecks', 'decks ready to build');
+  }
+}
+const THEMES = {auto: ['Auto (follows your system)', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>'], light: ['Light', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'], dark: ['Dark', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>']};
+function applyTheme() {
+  const t = S.set.theme || 'auto';
+  if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+  const b = $('themeB'); if (b) { b.innerHTML = THEMES[t][1]; b.title = 'Theme: ' + THEMES[t][0]; b.setAttribute('aria-label', 'Theme: ' + THEMES[t][0] + '. Tap to change'); }
 }
 
 /* ---------------- events ---------------- */
@@ -523,6 +624,8 @@ document.addEventListener('click', e => {
     case 'dlcsv': { const st = buyCtx.store; const rows = [['Quantity', 'Name', 'Set', 'Collector number', 'Foil', `Price each (${STORES[st]})`], ...buyCtx.items.map(it => { const iv = S.inv[it.n] || {}; const p = priceOf(it.n, st); return [it.q, it.n, iv.set ? iv.set.toUpperCase() : '', iv.num || '', iv.foil ? 'yes' : '', p == null ? '' : p.toFixed(2)]; })]; download(fileName() + '.csv', rows.map(r => r.map(csvCell).join(',')).join('\r\n'), 'text/csv'); break; }
     case 'dshow': ui.onlyMissing = b.dataset.v === 'miss'; render(); break;
     case 'deldeck': { const d = S.decks[ui.deck]; if (!d) break; if (b.dataset.sure) { S.decks[ui.deck] = {del: true, u: now()}; save(); toast(`Deleted ${d.title}`); location.hash = 'decks'; } else { b.dataset.sure = '1'; b.textContent = 'Tap again to delete'; b.classList.add('pri'); setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Delete'; b.classList.remove('pri'); } }, 3500); } break; }
+    case 'theme': { const order = ['auto', 'light', 'dark']; S.set.theme = order[(order.indexOf(S.set.theme || 'auto') + 1) % 3]; save(false); applyTheme(); toast('Theme: ' + THEMES[S.set.theme][0]); break; }
+    case 'themeset': S.set.theme = b.dataset.v; save(false); applyTheme(); render(true); break;
     case 'srcset': S.set.src = b.dataset.v; save(false); render(true); break;
     case 'storeset': S.set.store = b.dataset.v; save(false); render(true); break;
     case 'synctok': { const v = $('tok').value.trim(); if (!v || v.startsWith('••')) { toast('Paste your GitHub token first'); break; } S.sync.token = v; S.sync.gist = ''; save(false); renderSettings(); sync(true); break; }
@@ -531,10 +634,17 @@ document.addEventListener('click', e => {
     case 'backup': download(`edh-collection-${new Date().toLocaleDateString('en-CA')}.json`, JSON.stringify({app: 'edh-collection', v: 1, decks: S.decks, inv: S.inv, set: S.set}), 'application/json'); break;
     case 'reset': if (b.dataset.sure) { localStorage.removeItem(KEY); location.reload(); } else { b.dataset.sure = '1'; b.textContent = 'Tap again to erase this device'; b.classList.add('pri'); } break;
     case 'starter': { b.disabled = true; fetch('data/decks-seed.json').then(r => r.json()).then(seed => { for (const [id, d] of Object.entries(seed)) if (!S.decks[id]) S.decks[id] = {...d, u: now()}; save(); render(true); toast(`Loaded ${Object.keys(seed).length} starter decks`); }).catch(() => { b.disabled = false; toast('Could not load the starter decks'); }); break; }
+    case 'edpick': $('edq').value = n; $('edl').hidden = true; break;
+    case 'edhshow': ui.edhOpen = ui.deck; edhLim = 24; showEdhrec(S.decks[ui.deck], ui.deck); break;
+    case 'edhtab': edhTab = b.dataset.v; edhLim = 24; showEdhrec(S.decks[ui.deck], ui.deck); break;
+    case 'edhmore': edhLim += 24; showEdhrec(S.decks[ui.deck], ui.deck); break;
+    case 'edhadd': { const d = S.decks[ui.deck]; if (!d || d.cards.some(x => resolve(x.n) === n)) break; const nd = {...d, cards: [...d.cards, {n, q: 1, s: null, c: null}], u: now()}; const old = d; S.decks[ui.deck] = nd; save(); render(); toast(`Added ${n} to ${d.title}`, () => { S.decks[ui.deck] = {...old, u: now()}; save(); render(); }); break; }
+    case 'edhexp': openEdhExport(); break;
+    case 'edhgo': navigator.clipboard.writeText(edhLines.join('\n')).then(() => toast('Decklist copied — paste it into EDHREC Recs'), () => toast('Copy was blocked — select the list and copy it')); break;
     case 'acpick': { setOwned(n, ((S.inv[resolve(n)]?.owned) | 0) + 1); $('acq').value = ''; $('acl').hidden = true; toast(`Added ${n}`); break; }
   }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('sheet').classList.contains('open')) closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('sheet').classList.contains('open')) closeSheet(); if (e.key === 'Enter' && e.target.id === 'edq') { $('edl').hidden = true; importEdhrec(); } });
 const deb = (f, ms = 140) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => f(...a), ms); }; };
 $('q').addEventListener('input', deb(e => { ui.q = e.target.value; ui.lim = {need: 120, have: 120, extra: 120}; render(); }));
 $('fDeck').addEventListener('change', e => { ui.fdeck = e.target.value; render(); });
@@ -543,6 +653,11 @@ document.addEventListener('input', deb(e => {
   const t = e.target;
   if (t.id === 'dq') { dq = t.value; const p = t.selectionStart; renderDecks(); const n = $('dq'); n.focus(); n.setSelectionRange(p, p); }
   if (t.dataset.st === 'title') { staged[+t.dataset.i].title = t.value; }
+  if (t.id === 'edq') {
+    const q = strip(t.value.trim()); const el = $('edl'); if (q.length < 2 || /edhrec\.com/.test(q)) { el.hidden = true; return; }
+    const hits = []; for (const n of names) { const i = CAT.cards[n]; if ((i[0] === 'C' || i[0] === 'P') && strip(n).includes(q)) { hits.push(n); if (hits.length >= 8) break; } }
+    el.innerHTML = hits.map(n => `<button data-a="edpick" data-n="${esc(n)}"><img class="thumb" style="width:30px" loading="lazy" alt="" src="${img(info(n)?.[4])}"><span>${esc(n)}</span></button>`).join(''); el.hidden = !hits.length;
+  }
   if (t.id === 'acq') {
     const q = strip(t.value.trim()); const el = $('acl');
     if (q.length < 2) { el.hidden = true; return; }
@@ -571,7 +686,8 @@ document.addEventListener('drop', e => { const d = e.target.closest?.('#drop'); 
 document.addEventListener('click', e => {
   if (e.target.id === 'pAdd') { const t = $('paste').value; if (!t.trim()) { toast('Paste a list first'); return; } const d = parseList(t, $('pTitle').value.trim() || 'Untitled deck'); if (!d.commander.length) d.pick = d.guess; staged.push(d); $('paste').value = ''; $('pTitle').value = ''; renderStaged(); }
   if (e.target.id === 'upSave') saveStaged();
-  if (!e.target.closest('.ac')) { const el = $('acl'); if (el) el.hidden = true; }
+  if (e.target.id === 'edGo') importEdhrec();
+  if (!e.target.closest('.ac')) { for (const id of ['acl', 'edl']) { const el = $(id); if (el) el.hidden = true; } }
 });
 addEventListener('hashchange', route);
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
@@ -579,6 +695,7 @@ addEventListener('storage', e => { if (e.key === KEY && e.newValue) { try { cons
 
 /* ---------------- boot ---------------- */
 async function boot() {
+  applyTheme();
   const bar = $('load'); bar.style.transform = 'scaleX(.15)';
   route();
   try {
