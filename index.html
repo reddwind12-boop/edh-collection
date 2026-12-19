@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EDH Collection</title>
+<meta name="description" content="Track your Commander decks, the cards you own and what you still need, with TCGplayer and Mana Pool prices.">
+<meta name="theme-color" content="#14182a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://cards.scryfall.io">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#f5f3ef,#0f1117);--panel:light-dark(#ffffff,#171a23);--panel2:light-dark(#eeebe5,#1e2230);
+ --ink:light-dark(#17181c,#ece9e3);--mute:light-dark(#5d6170,#9ba1b0);--line:light-dark(#dedad2,#2a2f3d);
+ --band:#14182a;--acc:#d8452c;--acc2:light-dark(#b8381f,#ff6a4d);--ok:light-dark(#237a4b,#5fd08f);--warn:light-dark(#9a6a00,#f0c24b);
+ --miss:light-dark(#fbe5df,#3a1c17);--part:light-dark(#fdf1cf,#352c12);
+ --W:#f6efcf;--U:#3f86d9;--B:#2b2523;--R:#d8452c;--G:#2e9c5d;--C:#b9b4ad;
+ --r:14px;--safe-b:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Source Sans 3",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;line-height:1.08;margin:0;letter-spacing:.01em}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-weight:600;text-decoration:none;white-space:nowrap}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.sm{min-height:34px;padding:4px 12px;font-size:14px}
+.btn:disabled{opacity:.5;cursor:default}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.seg button{border:0;background:none;padding:8px 14px;min-height:40px;font-weight:600;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+input[type=search],input[type=text],input[type=number],select,textarea{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:9px 12px;min-height:44px;font-size:16px;width:100%}
+.note{color:var(--mute);font-size:14px}
+.pip{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:2px;vertical-align:-1px;box-shadow:inset 0 0 0 1px #0003}
+.tag{display:inline-block;font-size:12px;line-height:18px;padding:0 8px;border-radius:99px;border:1px solid var(--line);color:var(--mute);white-space:nowrap;vertical-align:1px}
+.tag.sh{border-color:var(--warn);color:var(--warn)}.tag.ok{border-color:var(--ok);color:var(--ok)}.tag.bad{border-color:var(--acc2);color:var(--acc2)}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--band);color:#efeae0;padding:calc(10px + env(safe-area-inset-top,0px)) 0 0;position:relative;overflow:hidden}
+.top::before{content:"";position:absolute;inset:0;background:var(--hero,none) center 30%/cover;opacity:.28;filter:saturate(1.1)}
+.top::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#14182a66,#14182a 92%)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px;position:relative;z-index:1}
+.brand{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;padding:8px 0}
+.brand h1{font-size:clamp(24px,4vw,36px)}
+.mana{display:flex;gap:4px}.mana i{width:12px;height:12px;border-radius:50%}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0 18px}
+.stat b{display:block;font:700 clamp(22px,3.4vw,34px)/1.1 Cinzel,serif}
+.stat span{font-size:13px;color:#b9bfcd}
+.stat.accent b{color:#ff8a70}
+@media(max-width:640px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tabs{display:flex;gap:2px}
+.tabs a{padding:10px 16px;border-radius:10px 10px 0 0;color:#c3c8d4;text-decoration:none;font-weight:600}
+.tabs a[aria-current=page]{background:var(--bg);color:var(--ink)}
+.srcpick{display:flex;align-items:center;gap:8px;font-size:14px;color:#c3c8d4}
+.srcpick .seg{background:#ffffff14;border-color:#ffffff30}.srcpick .seg button{color:#c3c8d4;min-height:34px;padding:4px 12px}
+.srcpick .seg button[aria-pressed=true]{background:#efeae0;color:#14182a}
+.bnav{display:none}
+@media(max-width:720px){
+ .tabs{display:none}
+ .bnav{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--panel);border-top:1px solid var(--line);padding-bottom:var(--safe-b)}
+ .bnav a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 9px;text-decoration:none;font-size:12px;font-weight:600;color:var(--mute)}
+ .bnav a[aria-current=page]{color:var(--acc2)}
+ .bnav svg{width:22px;height:22px}
+ main{padding-bottom:calc(84px + var(--safe-b))!important}
+}
+</style>
+<header class="top" id="top">
+  <div class="wrap">
+    <div class="brand">
+      <div style="display:flex;align-items:center;gap:12px"><div class="mana" aria-hidden="true"><i style="background:var(--W)"></i><i style="background:var(--U)"></i><i style="background:var(--B);box-shadow:0 0 0 1px #777"></i><i style="background:var(--R)"></i><i style="background:var(--G)"></i></div><h1>EDH Collection</h1></div>
+      <div class="srcpick"><span>Prices</span><div class="seg" role="group" aria-label="Price source"><button data-src="tcg">TCGplayer</button><button data-src="mp">Mana Pool</button></div></div>
+    </div>
+    <div class="stats">
+      <div class="stat accent"><b id="sNeed">–</b><span>cards still needed</span></div>
+      <div class="stat"><b id="sCost">–</b><span>to finish every deck</span></div>
+      <div class="stat"><b id="sPct">–</b><span>of required copies owned</span></div>
+      <div class="stat"><b id="sDecks">–</b><span>decks ready to build</span></div>
+    </div>
+    <nav class="tabs" aria-label="Sections"><a href="#" data-v="cards">Collection</a><a href="#decks" data-v="decks">Decks</a><a href="#add" data-v="add">Add decks</a><a href="#settings" data-v="settings">Settings</a></nav>
+  </div>
+</header>
+
+<style>
+main{max-width:1240px;margin:0 auto;padding:18px 16px 60px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
+.tools input[type=search]{flex:1 1 240px;width:auto}
+.tools select{width:auto;flex:0 1 auto}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:5px 12px;font-size:14px;font-weight:600;color:var(--mute);min-height:34px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sec{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:22px 0 8px;padding-bottom:8px;border-bottom:2px solid var(--ink)}
+.sec h2{font-size:22px}.sec .sp{flex:1}
+.list{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.row{display:grid;grid-template-columns:40px 44px minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);position:relative}
+.row:last-child{border-bottom:0}
+.row.miss{background:var(--miss)}.row.miss::before,.row.part::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--acc)}
+.row.part{background:var(--part)}.row.part::before{background:var(--warn)}
+.thumb{width:44px;aspect-ratio:488/680;border-radius:4px;background:var(--panel2);object-fit:cover;display:block;box-shadow:0 1px 3px #0004}
+.nm{background:none;border:0;padding:0;text-align:left;font-weight:700;font-size:16px;line-height:1.25}
+.nm:hover{color:var(--acc2)}
+.sub{font-size:13px;color:var(--mute);margin-top:2px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chk{width:26px;height:26px;accent-color:var(--ok);cursor:pointer;margin:0}
+.step{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
+.step button{width:34px;height:36px;border:0;background:none;font-weight:700;font-size:18px}
+.step b{min-width:48px;text-align:center;font-variant-numeric:tabular-nums;font-size:15px}
+.price{text-align:right;font-variant-numeric:tabular-nums;font-weight:700;min-width:74px}
+.price small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+@media(max-width:600px){.row{grid-template-columns:28px 40px minmax(0,1fr) auto;gap:4px 10px;padding:9px 10px}.row>.chk{grid-row:1/3}.row>.th{grid-row:1/3}.row .price{grid-column:4;grid-row:1;align-self:start}.row .stepcell{grid-column:3/5;grid-row:2;justify-self:start}.thumb{width:40px}
+ .tools select{flex:1 1 40%}.chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding-inline:16px}.chip{flex:none}}
+.more{margin:12px auto;display:flex}
+.empty{padding:36px 16px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:var(--r);background:var(--panel)}
+.ac{position:relative;flex:1 1 260px}
+.acl{position:absolute;left:0;right:0;top:100%;z-index:15;background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-top:4px;box-shadow:0 10px 30px #0004;overflow:hidden}
+.acl button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:0;background:none;padding:8px 12px;min-height:44px}
+.acl button:hover,.acl button.on{background:var(--panel2)}
+</style>
+<main>
+  <section id="vCards">
+    <div class="tools">
+      <input type="search" id="q" placeholder="Search your cards" aria-label="Search your cards" autocomplete="off">
+      <select id="fDeck" aria-label="Deck"><option value="">All decks</option></select>
+      <select id="fSort" aria-label="Sort"><option value="price">Most expensive</option><option value="name">Name</option><option value="decks">Most decks</option><option value="type">Type</option></select>
+    </div>
+    <div class="chips" id="fType" role="group" aria-label="Card type"></div>
+    <div id="cards"></div>
+  </section>
+
+  <section id="vDecks" hidden></section>
+  <section id="vDeck" hidden></section>
+  <section id="vAdd" hidden></section>
+  <section id="vSettings" hidden></section>
+</main>
+
+<nav class="bnav" aria-label="Sections">
+  <a href="#" data-v="cards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="12" height="16" rx="2"/><path d="M8 21h10a2 2 0 0 0 2-2V7"/></svg>Collection</a>
+  <a href="#decks" data-v="decks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Decks</a>
+  <a href="#add" data-v="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Add</a>
+  <a href="#settings" data-v="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</a>
+</nav>
+
+<style>
+.sheet{position:fixed;inset:0;z-index:40;display:none}
+.sheet.open{display:block}
+.sheet .bd{position:absolute;inset:0;background:#0009;backdrop-filter:blur(2px)}
+.sheet .pn{position:absolute;right:0;top:0;bottom:0;width:min(760px,100%);background:var(--bg);overflow:auto;box-shadow:-10px 0 40px #0006;animation:sl .18s ease-out}
+@keyframes sl{from{transform:translateX(30px);opacity:.4}}
+@media(max-width:720px){.sheet .pn{top:auto;max-height:92vh;width:100%;border-radius:18px 18px 0 0;animation:su .2s ease-out;padding-bottom:var(--safe-b)}@keyframes su{from{transform:translateY(40px)}}}
+.ph{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+.pb{padding:16px}
+.cd{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:18px}
+@media(max-width:560px){.cd{grid-template-columns:minmax(0,1fr)}.cd .big{max-width:240px;margin:0 auto}}
+.big{width:100%;aspect-ratio:488/680;border-radius:4.5%;background:var(--panel2);box-shadow:0 8px 26px #0005;display:block;object-fit:cover}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:15px;margin:10px 0}
+.kv dt{color:var(--mute)}.kv dd{margin:0}
+.prints{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;margin-top:10px}
+.pr{border:2px solid transparent;border-radius:10px;padding:5px;background:var(--panel);text-align:left;display:flex;flex-direction:column;gap:4px;font-size:12px;line-height:1.3}
+.pr img{width:100%;aspect-ratio:488/680;border-radius:5px;object-fit:cover;background:var(--panel2)}
+.pr[aria-pressed=true]{border-color:var(--acc)}
+.pr b{font-size:12px}
+.links{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+</style>
+<div class="sheet" id="sheet" aria-hidden="true"><div class="bd" data-close></div><div class="pn" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="ph"><h2 id="shT" style="font-size:20px"></h2><button class="btn sm" data-close>Close</button></div><div class="pb" id="shB"></div></div></div>
+
+<style>
+#toast{position:fixed;left:50%;bottom:calc(24px + var(--safe-b));transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:12px;font-weight:600;box-shadow:0 8px 24px #0005;display:none;max-width:92vw;text-align:center}
+#toast button{margin-left:12px;background:none;border:0;color:var(--acc2);font-weight:700;padding:4px 6px;text-decoration:underline}
+@media(max-width:720px){#toast{bottom:calc(84px + var(--safe-b))}}
+#load{position:fixed;left:0;right:0;top:0;height:3px;z-index:70;background:linear-gradient(90deg,var(--acc),#ffb199);transform-origin:left;transform:scaleX(0);transition:transform .2s}
+</style>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="load"></div>
+<script src="app.js"></script>
+</body>
+</html>
